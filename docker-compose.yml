@@ -9,6 +9,7 @@ services:
       # Valeurs lues dans le fichier .env (à côté de ce fichier), sinon valeurs par défaut
       - SECRET_KEY=${SECRET_KEY:-change-me}
       # uid/gid propriétaire des fichiers dans ./data (voir `id` sur l'hôte)
+      # Docker rootless : mettre PUID=0 et PGID=0 dans .env
       - PUID=${PUID:-1000}
       - PGID=${PGID:-1000}
     volumes:

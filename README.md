@@ -32,4 +32,21 @@ La base SQLite est stockée dans `./data/links.db` (volume `/data`) : pensez à 
 |---|---|---|
 | `DB_PATH` | `/data/links.db` | Emplacement de la base |
 | `SECRET_KEY` | `change-me` | Clé de session Flask (messages flash), à mettre dans `.env` |
-| `PUID` / `PGID` | `1000` | Utilisateur qui fait tourner l'appli et possède `/data` |
+| `PUID` / `PGID` | `1000` | Utilisateur qui fait tourner l'appli et possède `/data` (`0` en Docker rootless) |
+
+## Docker rootless
+
+En mode rootless, le root du conteneur correspond à votre utilisateur sur l'hôte,
+et l'uid 1000 du conteneur à un uid secondaire (ex. 100999). Avec les valeurs par
+défaut, les fichiers que vous modifiez dans `./data` deviennent alors illisibles
+en écriture pour l'appli (`attempt to write a readonly database`).
+
+Mettez dans `.env` :
+
+```
+PUID=0
+PGID=0
+```
+
+puis `docker compose up -d`. L'appli tourne en root *dans* le conteneur, ce qui
+correspond à votre utilisateur non privilégié sur l'hôte, et `./data` vous appartient.
