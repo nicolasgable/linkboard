@@ -41,47 +41,21 @@ def close_db(_exc):
         db.close()
 
 
-def storage_diagnostic():
-    """Décrit propriétaire et droits du dossier de la base et de ses fichiers."""
-    d = os.path.dirname(DB_PATH) or "."
-    lines = [f"processus uid={os.getuid()} gid={os.getgid()}"]
-    for path in (d, DB_PATH, DB_PATH + "-journal", DB_PATH + "-wal", DB_PATH + "-shm"):
-        try:
-            st = os.stat(path)
-        except FileNotFoundError:
-            continue
-        except OSError as e:
-            lines.append(f"{path} : inaccessible ({e})")
-            continue
-        ok = "" if os.access(path, os.W_OK) else "  <-- NON MODIFIABLE"
-        lines.append(f"{path} : propriétaire {st.st_uid}:{st.st_gid}, droits {oct(st.st_mode & 0o777)}{ok}")
-    return lines
-
-
-@app.errorhandler(sqlite3.OperationalError)
-def handle_db_error(exc):
-    app.logger.error("[linkboard] Erreur base de données : %s", exc)
-    for line in storage_diagnostic():
-        app.logger.error("[linkboard]   %s", line)
-    if "readonly" in str(exc) or "unable to open" in str(exc):
-        app.logger.error("[linkboard] Les droits de /data ont changé depuis le démarrage : "
-                         "redémarrez le conteneur (docker compose restart) pour les corriger.")
-        msg = ("Enregistrement impossible : la base est en lecture seule. "
-               "Redémarrez le conteneur (docker compose restart) ; le détail est dans les logs.")
-    else:
-        msg = f"Erreur de base de données : {exc}"
-    return render_template("error.html", message=msg), 503
-
-
 def init_db():
     try:
         with app.app_context():
             get_db().executescript(SCHEMA)
             get_db().commit()
     except sqlite3.OperationalError as exc:
+        d = os.path.dirname(DB_PATH) or "."
+        try:
+            st = os.stat(d)
+            info = f"propriétaire {st.st_uid}:{st.st_gid}, droits {oct(st.st_mode & 0o777)}"
+        except OSError as e:
+            info = f"inaccessible ({e})"
         raise SystemExit(
             f"[linkboard] Impossible d'ouvrir la base {DB_PATH} : {exc}\n"
-            + "\n".join(f"[linkboard]   {l}" for l in storage_diagnostic())
+            f"[linkboard] Processus uid={os.getuid()} gid={os.getgid()} ; dossier {d} : {info}"
         )
 
 
